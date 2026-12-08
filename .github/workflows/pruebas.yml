@@ -1,0 +1,42 @@
+name: Pruebas
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar con el instalador
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 -SoloCompilar -Carpeta "$env:RUNNER_TEMP\app"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\app\PingFortnite.exe")) { exit 1 }
+      - name: Pruebas sin red
+        shell: powershell
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /main:PingFortnite.Tests "/out:$env:RUNNER_TEMP\pruebas.exe" /r:System.Web.Extensions.dll /r:System.ServiceProcess.dll src\*.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP\pruebas.exe" $env:RUNNER_TEMP --sin-red
+          exit $LASTEXITCODE
+      # Cloudflare a veces cambia nombres: confirma que su versión actual sigue siendo compatible.
+      - name: Cliente actual de Cloudflare
+        shell: powershell
+        run: |
+          winget install --exact --id Cloudflare.Warp --source winget --silent --accept-source-agreements --accept-package-agreements --disable-interactivity
+          Start-Sleep 15
+          $cli = Get-ChildItem "$env:ProgramFiles\Cloudflare" -Recurse -Filter warp-cli.exe | Select-Object -First 1
+          if (-not $cli) { throw 'No se instaló warp-cli.' }
+          $cli.FullName
+          if ($cli.Directory.Name -notin 'Cloudflare WARP', 'Cloudflare One Client') { throw 'Cambió la carpeta de WARP.' }
+          Get-Service CloudflareWARP
+          & $cli.FullName --version
+          & $cli.FullName status
+          foreach ($orden in 'mode', 'registration new', 'registration show', 'tunnel protocol set', 'tunnel ip add-range', 'tunnel ip remove-range', 'tunnel ip list', 'settings list') {
+            & $cli.FullName @($orden.Split(' ')) --help | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Ya no existe: warp-cli $orden" }
+          }
+          exit 0
