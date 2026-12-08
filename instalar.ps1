@@ -184,6 +184,24 @@ function Set-Inicio {
     Bien 'Se abrirá solo cuando enciendas la PC.'
 }
 
+# La ventana de Cloudflare sobra: el túnel lo mantiene su servicio. Así queda un solo icono junto al reloj.
+function Hide-VentanaWarp {
+    Get-Process 'Cloudflare WARP', 'Cloudflare One Client' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $run = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $marcas = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' -ErrorAction SilentlyContinue
+    foreach ($p in $run.PSObject.Properties | Where-Object { "$($_.Value)" -match '\\Cloudflare (WARP|One Client)\.exe' }) {
+        # Mismo interruptor que Administrador de tareas > Aplicaciones de arranque. Primer byte impar: ya está apagado.
+        $marca = $marcas.($p.Name)
+        if ($marca -and ($marca[0] -band 1)) { continue }
+        Aviso 'Windows te pedirá permiso para que el icono de Cloudflare no se abra al encender.'
+        try {
+            $r = Start-Process reg.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList ('add "HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" /v "{0}" /t REG_BINARY /d 030000000000000000000000 /f' -f $p.Name)
+            if ($r.ExitCode -ne 0) { throw 'reg' }
+        }
+        catch { Aviso 'No se cambió. El icono de Cloudflare volverá a salir al reiniciar; no afecta tu ping.' }
+    }
+}
+
 try {
     Write-Host ''
     Write-Host '  PING FORTNITE MÉXICO' -ForegroundColor DarkYellow
@@ -198,6 +216,7 @@ try {
     if (-not $SoloCompilar) { Set-Rutas }
     if (-not $SoloCompilar -and -not $SinInicio) {
         Set-Inicio
+        Hide-VentanaWarp
         Start-Process (Join-Path $Carpeta 'PingFortnite.exe')
     }
     Write-Host ''

@@ -27,7 +27,7 @@ Necesitas **Windows 10 u 11 de 64 bits**. Tarda unos 5 minutos.
 4. Entra a la carpeta y abre **`Instalar.bat`**.
    - Si Windows dice que *protegió tu PC*, pulsa **Más información → Ejecutar de todas formas**. Aparece porque es un archivo descargado de internet.
 5. Lee las condiciones de Cloudflare y escribe **S** si las aceptas. Si no tienes WARP, se instala solo y Windows te pedirá permiso.
-6. Espera a que diga **Listo**. Verás un **rayo naranja** junto al reloj.
+6. Espera a que diga **Listo**. Verás un **rayo naranja** junto al reloj. El icono de la nube de Cloudflare se oculta porque no hace falta: WARP sigue funcionando.
 
 Ya puedes borrar el ZIP y la carpeta. El programa se abre solo al encender la PC.
 
