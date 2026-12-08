@@ -103,7 +103,7 @@ namespace PingFortnite
         private Target _target;
         private Route _route;
         private bool _gameOpen, _busy, _reading, _pinging, _logging, _pending = true, _exiting, _outage;
-        private DateTime _startAfter = DateTime.UtcNow.AddSeconds(20), _nextStatus, _nextPing, _nextLog, _outageStart;
+        private DateTime _startAfter = DateTime.UtcNow.AddSeconds(20), _nextStatus, _nextPing, _nextLog, _outageStart, _openingUntil;
         private int _failures;
         private long? _ping;
         private string _note = "";
@@ -259,9 +259,13 @@ namespace PingFortnite
 
         private static bool IsFresh(Measurements m) { return m != null && DateTime.UtcNow - m.MeasuredAt < Fresh; }
 
+        private bool Opening() { return DateTime.UtcNow < _openingUntil; }
+
         private async void Optimize(bool launch)
         {
             if (_busy) return;
+            // Epic ya recibió la orden: ni otra orden (error LS-0018) ni cambios de ruta mientras el juego arranca.
+            if (Opening()) { if (!launch) _pending = true; Render(); return; }
             _gameOpen = WarpClient.GameOpen();
             if (_gameOpen) { _pending = true; Render(); return; }
             _busy = true;
@@ -295,8 +299,9 @@ namespace PingFortnite
             // Aunque falle la medición, el botón de jugar abre el juego.
             if (launch && !WarpClient.GameOpen())
             {
+                _openingUntil = DateTime.UtcNow.AddSeconds(90);
                 try { using (Process.Start(new ProcessStartInfo(GameUri) { UseShellExecute = true })) { } }
-                catch (System.ComponentModel.Win32Exception) { _note = "No se pudo abrir Epic Games."; }
+                catch (System.ComponentModel.Win32Exception) { _openingUntil = DateTime.MinValue; _note = "No se pudo abrir Epic Games."; }
             }
             _busy = false;
             _nextStatus = DateTime.MinValue;
@@ -314,6 +319,7 @@ namespace PingFortnite
                 EndOutage("Fortnite se cerró");
             }
             _gameOpen = running;
+            if (running) _openingUntil = DateTime.MinValue;
             DateTime now = DateTime.UtcNow;
             // Jugando trabaja lo mínimo.
             int interval = _gameOpen && !_panel.Visible ? 3000 : 2000;
@@ -566,7 +572,7 @@ namespace PingFortnite
             _tray.Icon = on ? _onIcon : _offIcon;
             _tray.Text = "Ping Fortnite · " + (on ? "Activado" : "Desactivado") + " · " + WarpClient.Label(_route);
             _panel.UpdateState(new PanelState {
-                Enabled = on, Busy = _busy, Locked = _gameOpen, Ping = _ping, Direct = _direct, Warp = _warp,
+                Enabled = on, Busy = _busy, Locked = _gameOpen, Opening = Opening(), Ping = _ping, Direct = _direct, Warp = _warp,
                 Title = _busy ? "Buscando ruta…" : !on ? "Desactivado" : FarMatch() ? "No es México" : _gameOpen ? "Conexión protegida" : "Activado",
                 Hours = _panel.Visible ? _history.ByHour() : null, Normal = _history.Normal, Samples = _history.Count,
                 Detail = Detail(), TargetKey = _preferences.Target,

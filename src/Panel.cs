@@ -8,7 +8,7 @@ namespace PingFortnite
 {
     internal sealed class PanelState
     {
-        public bool Enabled = true, Busy, Locked;
+        public bool Enabled = true, Busy, Locked, Opening;
         public long? Ping;              // -1: sin respuesta
         public string Title = "", Detail = "", Region = "", TargetKey = "auto";
         public Measurements Direct, Warp;
@@ -150,7 +150,7 @@ namespace PingFortnite
             }
             else if (ToggleBox.Contains(p)) Fire(ToggleRequested);
             else if (RegionBox.Contains(p)) Fire(RegionRequested);
-            else if (PlayBox.Contains(p) && !_state.Locked && !_state.Busy) Fire(PlayRequested);
+            else if (PlayBox.Contains(p) && !_state.Locked && !_state.Busy && !_state.Opening) Fire(PlayRequested);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -193,8 +193,8 @@ namespace PingFortnite
                 g.DrawString(_state.Detail, font, brush, new Rectangle(24, 342, W - 48, 58), center);
 
             Pill(g, RegionBox, "Región: " + _state.Region + "  ▾", Dark, Ink);
-            bool ready = !_state.Locked && !_state.Busy;
-            Pill(g, PlayBox, _state.Locked ? "Fortnite está abierto" : _state.Busy ? "Preparando…" : "Jugar Fortnite",
+            bool ready = !_state.Locked && !_state.Busy && !_state.Opening;
+            Pill(g, PlayBox, _state.Locked ? "Fortnite está abierto" : _state.Busy ? "Preparando…" : _state.Opening ? "Abriendo Fortnite…" : "Jugar Fortnite",
                 ready ? Orange : Dark, ready ? Color.Black : Muted);
         }
 
